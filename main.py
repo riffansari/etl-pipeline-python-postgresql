@@ -4,9 +4,14 @@ from ETL.extract import extract_product, extract_users
 from ETL.transform import transform_product, transform_users
 from ETL.load import load_to_postgres
 
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('etl.log'),
+        logging.StreamHandler()
+    ]
 )
 
 def run_pipeline():
