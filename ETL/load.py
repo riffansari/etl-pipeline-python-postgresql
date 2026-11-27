@@ -1,12 +1,15 @@
 from sqlalchemy import create_engine
+from dotenv import load_dotenv
 import logging
+import os
 
+load_dotenv()
 
-host = 'localhost'
-port = 5432
-user = 'postgres'
-password = 'Riffa1234'
-db_name = 'fake_store_db'
+host = os.getenv('DB_HOST')
+port = os.getenv('DB_PORT')
+user = os.getenv('DB_USER')
+password = os.getenv('DB_PASSWORD')
+db_name = os.getenv('DB_NAME')
 
 def load_to_postgres(df, table_name):
     logging.info(f"Loading data into PostgreSQL table: {table_name}")
@@ -21,4 +24,3 @@ def load_to_postgres(df, table_name):
     )
 
     logging.info(f"Successfully loaded {len(df)} records into {table_name}")
-
