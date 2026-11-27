@@ -32,8 +32,6 @@ flowchart LR
     LD --> DB
 ```
 
-An editable Mermaid source is available in [`etl-architecture.mmd`](etl-architecture.mmd).
-
 ## Technologies
 
 - Python
