@@ -14,7 +14,7 @@ db_name = os.getenv('DB_NAME')
 def load_to_postgres(df, table_name):
     logging.info(f"Loading data into PostgreSQL table: {table_name}")
 
-    engine = create_engine(f'postgresql://{user}:{password}@{host}:{port}/{db_name}')
+    engine = create_engine(f'postgresql+psycopg2://{user}:{password}@{host}:{port}/{db_name}')
 
     df.to_sql(
         table_name,
