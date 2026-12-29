@@ -15,8 +15,6 @@ A Python ETL pipeline that extracts product and user data from the Fake Store AP
 
 ## 🏗️ Architecture
 
-![ETL architecture](images/etl-architecture.png)
-
 | Stage | File | What it does |
 |---|---|---|
 | **Extract** | `ETL/extract.py` | Calls `/products` and `/users`, stops on an HTTP error, and turns each response into a pandas DataFrame |
