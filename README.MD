@@ -1,82 +1,73 @@
-# Python ETL Pipeline: Fake Store API to PostgreSQL
+# ETL Pipeline: Fake Store API to PostgreSQL (Python + Docker)
 
-A small Python ETL project that extracts product and user records from the [Fake Store API](https://fakestoreapi.com/), reshapes selected fields with pandas, and loads the results into PostgreSQL. It demonstrates a straightforward, code-based ETL workflow and includes unit tests for the transformation layer.
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat&logo=githubactions&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Complete-success)
+![Type](https://img.shields.io/badge/Type-Portfolio_Project-blue)
 
-## Project overview
+A Python ETL pipeline that extracts product and user data from the Fake Store API, reshapes it with pandas and loads it into PostgreSQL. It runs locally or in Docker, and its transformation logic is tested automatically on every push.
 
-The pipeline has three stages:
+> **Source data:** the free [Fake Store API](https://fakestoreapi.com/) (`/products` and `/users`). Each run loads **20 products** and **10 users**, the amount the API returns. Selected fields are loaded into two tables, `products` and `users`.
 
-1. **Extract** product and user JSON from `/products` and `/users`.
-2. **Transform** product columns and flatten selected nested user name and address fields.
-3. **Load** the resulting data frames into PostgreSQL tables named `products` and `users`.
+---
 
-The entry point runs both datasets in sequence. This is a learning and portfolio project; it is not configured as a scheduled or production service.
+## 🏗️ Architecture
 
-## Architecture and workflow
+![ETL architecture](images/etl-architecture.png)
 
-```mermaid
-flowchart LR
-    API[Fake Store API\n/products and /users]
-    EX[Extract\nrequests + pandas]
-    TR[Transform\nrename, select, flatten]
-    LD[Load\nSQLAlchemy + pandas to_sql]
-    DB[(PostgreSQL\nproducts and users tables)]
-    ENV[.env\nDB connection settings]
-    RUN[main.py\nrun_pipeline]
+| Stage | File | What it does |
+|---|---|---|
+| **Extract** | `ETL/extract.py` | Calls `/products` and `/users`, stops on an HTTP error, and turns each response into a pandas DataFrame |
+| **Transform** | `ETL/transform.py` | Products: renames and selects five columns and converts price to a float. Users: flattens the nested name and address fields, then renames and selects eight columns |
+| **Load** | `ETL/load.py` | Builds a SQLAlchemy engine from the `DB_*` environment variables and writes each DataFrame to PostgreSQL with `to_sql` |
+| **Run** | `main.py` | Runs extract, transform and load for both datasets, and logs progress to the console and to `etl.log` |
 
-    RUN --> EX
-    API --> EX
-    EX --> TR
-    TR --> LD
-    ENV -. connection settings .-> LD
-    LD --> DB
-```
+---
 
-## Technologies
+## 💼 Business Value
 
-- Python
-- `requests` for HTTP requests
-- `pandas` for tabular transformations and SQL loading
-- SQLAlchemy with the PostgreSQL driver for database connectivity
-- `python-dotenv` to read local settings from `.env`
-- `pytest` for transformation unit tests
-- PostgreSQL as the destination database
+Useful data often sits behind web APIs, where it cannot be filtered, joined or aggregated with the SQL tools most teams already use. Copying it by hand is slow and easy to get wrong. This project shows the standard fix: a small, repeatable pipeline that pulls the data, tidies it and stores it in a relational database.
 
-## Repository structure
+**What the pipeline delivers**
 
-```text
-.
-├── ETL/
-│   ├── extract.py       # Fetch products and users
-│   ├── transform.py     # Select, rename, and flatten fields
-│   └── load.py          # Write data frames to PostgreSQL
-├── tests/
-│   └── test_transform.py
-├── main.py              # Runs extraction, transformation, and loading
-├── etl-architecture.mmd # Architecture diagram source
-└── README.md
-```
+- **One command, same result every time.** Running the pipeline refreshes both tables from the live API.
+- **Analysis-ready tables.** Columns are renamed for clarity, prices are numeric, and nested name and address fields are flattened into ordinary columns.
+- **Only the fields that are needed.** Everything else returned by the API is left out.
+- **Portable setup.** Docker Compose starts the database and the pipeline together, so it runs the same way on any machine with Docker.
+- **Protected transformation logic.** Unit tests run automatically on every push and pull request, so a broken change to the transformations is caught before it is merged.
+- **Traceable runs.** Each step logs what it did and how many rows it handled.
+- **A reusable pattern.** Swapping the API URL and the transformation rules adapts the same structure to other REST sources, such as a CRM, a payment provider or an internal service.
 
-## Data model
+**Questions the loaded tables can answer**
 
-`pandas.DataFrame.to_sql()` creates/replaces the destination tables based on the transformed data. The code does not declare explicit SQL DDL, primary keys, indexes, constraints, or relationships. PostgreSQL types below describe the expected types inferred from the current pandas values; exact SQL types can depend on the data and pandas/SQLAlchemy versions.
+| Business question | Table | Example decision |
+|---|---|---|
+| How is the catalogue spread across categories, and what does each cost on average? | `products` | Review pricing and range by category |
+| Where are customers located? | `users` | Plan regional marketing or delivery coverage |
+| Which customer details are held? | `users` | Check what personal data is stored before sharing it |
 
-### `products`
+---
+
+## 🗄️ Data Model
+
+`DataFrame.to_sql()` creates the tables from the transformed data. The code defines no explicit SQL schema, primary keys, indexes or constraints. The types below are those pandas and SQLAlchemy are expected to produce, and the exact SQL types can vary with library versions.
+
+**`products`**
 
 | Column | Expected type | Source |
-| --- | --- | --- |
+|---|---|---|
 | `product_id` | BIGINT | API `id` |
 | `product_name` | TEXT | API `title` |
-| `product_price` | FLOAT | API `price`, converted to Python float |
+| `product_price` | FLOAT | API `price`, converted to a float |
 | `product_category` | TEXT | API `category` |
 | `description` | TEXT | API `description` |
 
-The API's `rating` field is not included in the destination table.
-
-### `users`
+**`users`**
 
 | Column | Expected type | Source |
-| --- | --- | --- |
+|---|---|---|
 | `user_id` | BIGINT | API `id` |
 | `user_email` | TEXT | API `email` |
 | `username` | TEXT | API `username` |
@@ -86,15 +77,53 @@ The API's `rating` field is not included in the destination table.
 | `city` | TEXT | API `address.city` |
 | `zipcode` | TEXT | API `address.zipcode` |
 
-Other API user fields, including phone and geolocation, are not loaded.
+The API's product `rating` and the user fields not listed above, such as phone and geolocation, are not loaded.
 
-## Requirements
+---
 
-- Python 3.10 or newer
-- A reachable PostgreSQL server and an existing target database
-- Network access to `fakestoreapi.com`
+## 🚀 Getting Started
 
-The repository currently has no dependency lockfile or requirements file. Install the libraries used by the code and tests:
+### Option A: Docker (recommended)
+
+**Requirements:** [Docker](https://www.docker.com/) with Docker Compose.
+
+1. Create a file named `.env.docker` in the project root. It is excluded from Git and from the Docker image. These values match the database defined in `docker-compose.yml`:
+
+   ```dotenv
+   DB_HOST=db
+   DB_PORT=5432
+   DB_USER=etl_user
+   DB_PASSWORD=etl_password
+   DB_NAME=fake_store_db
+   ```
+
+2. Build and start everything:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   Compose starts PostgreSQL, waits until it reports healthy, then runs the pipeline once. The `etl` container loads the data and exits, and the database keeps running. Press `Ctrl+C` to stop.
+
+3. Check the result:
+
+   ```bash
+   docker exec -it etl-postgres psql -U etl_user -d fake_store_db -c "SELECT COUNT(*) FROM products;"
+   ```
+
+4. To rerun the pipeline against the running database:
+
+   ```bash
+   docker compose run --rm etl
+   ```
+
+5. To stop everything, use `docker compose down`. Add `-v` to also delete the stored data.
+
+The database is also reachable from your machine on port **5433**.
+
+### Option B: Run with local Python
+
+**Requirements:** Python 3.12 (used by the Docker image and CI) and a PostgreSQL database you can write to.
 
 ```bash
 python -m venv .venv
@@ -103,51 +132,146 @@ source .venv/bin/activate
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 
-python -m pip install pandas requests sqlalchemy python-dotenv psycopg2-binary pytest
+pip install -r requirements.txt
 ```
 
-## Configuration
-
-Create a local `.env` file in the project root. `.gitignore` excludes `.env`; keep real credentials out of source control.
+Create a `.env` file in the project root, then run the pipeline:
 
 ```dotenv
 DB_HOST=localhost
 DB_PORT=5432
 DB_USER=your_postgres_user
-DB_PASSWORD=replace_with_your_local_password
+DB_PASSWORD=your_password
 DB_NAME=your_existing_database
 ```
-
-These are the variable names read by `ETL/load.py`. The database must already exist, and the configured user must be able to create and replace tables in it. If a credential that was previously committed or shared was real, rotate it; removing it from the current file does not remove it from Git history.
-
-## Run the pipeline
-
-From the repository root, with the virtual environment active and `.env` configured:
 
 ```bash
 python main.py
 ```
 
-The script writes progress messages to the console and `etl.log`. On a successful run, it loads the transformed data to `products` and `users` in the configured database.
+To use the Compose database without Docker for the pipeline itself, run `docker compose up -d db` and set `DB_HOST=localhost`, `DB_PORT=5433`, `DB_USER=etl_user`, `DB_PASSWORD=etl_password` and `DB_NAME=fake_store_db` in `.env`.
 
-**Caution:** each load uses `if_exists='replace'`, so an existing table with either name is dropped and recreated. Back up or use a disposable database if those tables contain data you need to retain.
+> **Caution:** every load uses `if_exists='replace'`, so an existing table named `products` or `users` is dropped and recreated. Use a disposable database if those tables hold data you want to keep.
 
-## Run the tests
+---
+
+## ⚙️ Configuration
+
+| Variable | Purpose | Read from |
+|---|---|---|
+| `DB_HOST` | Database host (`db` inside Docker Compose, `localhost` otherwise) | `.env` or `.env.docker` |
+| `DB_PORT` | Database port (`5432` inside Docker Compose) | `.env` or `.env.docker` |
+| `DB_USER` | Database user | `.env` or `.env.docker` |
+| `DB_PASSWORD` | Database password | `.env` or `.env.docker` |
+| `DB_NAME` | Existing database to load into | `.env` or `.env.docker` |
+
+Both files are listed in `.gitignore`, and `.dockerignore` keeps them out of the image. The credentials in `docker-compose.yml` are local development defaults only; use different values anywhere else.
+
+---
+
+## 🔎 Querying the Loaded Data
+
+```sql
+-- Products and average price by category
+SELECT product_category,
+       COUNT(*) AS products,
+       ROUND(AVG(product_price)::numeric, 2) AS avg_price
+FROM products
+GROUP BY product_category
+ORDER BY avg_price DESC;
+
+-- Users by city
+SELECT city, COUNT(*) AS users
+FROM users
+GROUP BY city
+ORDER BY users DESC;
+```
+
+---
+
+## ✅ Tests and Continuous Integration
 
 ```bash
 python -m pytest -q
 ```
 
-The current tests exercise the product and user transformation functions with sample data. They do not call the API or connect to PostgreSQL.
+The two unit tests in `tests/test_transform.py` check the transformations with sample data: the product test checks column names, row count and that price is a float, and the user test checks the flattened name and address columns. They do not call the API or connect to PostgreSQL.
 
-## Current limitations and next steps
+A GitHub Actions workflow (`.github/workflows/tests.yml`) installs `requirements.txt` on Python 3.12 and runs the tests on every push and pull request to `main`.
 
-- No request timeout, retry policy, pagination, or response schema validation is configured.
-- The load replaces the destination tables on each run; it is not incremental or upsert-based.
-- The two table loads are separate operations. There is no pipeline-wide transaction or rollback strategy.
-- `main.py` catches exceptions and logs them without re-raising, so a failed pipeline may not return a failure exit code to a scheduler.
-- Database settings are read at module import time, and the connection URL is assembled directly from the environment values.
-- The tests cover transformations only; extraction, loading, configuration, and failure paths have no automated test coverage in this repository.
-- No dependency manifest, automated CI workflow, or deployment/scheduling setup is included.
+Every run also writes timestamped progress and errors to the console and to `etl.log`.
 
-Useful follow-up work would be to add pinned dependencies, a safe `.env.example`, HTTP timeouts/retries, schema validation, incremental loading, explicit database schema definitions, integration tests with a disposable database, and a nonzero exit status on failure.
+---
+
+## 📁 Repository Structure
+
+```text
+etl-pipeline-python-postgresql/
+├── .github/
+│   └── workflows/
+│       └── tests.yml          # Runs the tests on every push and pull request to main
+├── ETL/
+│   ├── extract.py             # Fetch products and users from the API
+│   ├── transform.py           # Rename, select and flatten fields
+│   └── load.py                # Write DataFrames to PostgreSQL
+├── tests/
+│   └── test_transform.py      # Unit tests for the transformations
+├── images/
+│   └── etl-architecture.png   # Architecture diagram used in this README
+├── main.py                    # Runs the full pipeline
+├── Dockerfile                 # Python 3.12 image for the pipeline
+├── docker-compose.yml         # PostgreSQL 16 plus the pipeline
+├── requirements.txt           # Python dependencies
+├── .gitignore
+├── .dockerignore
+└── README.md
+```
+
+---
+
+## ⚠️ Current Limitations
+
+- **Failures can look like successes.** `main.py` logs an exception without re-raising it, so a failed run still exits with code 0. A scheduler, or the Docker container, will not see the failure.
+- **No resilience on the API call.** There is no request timeout, retry policy, pagination or response validation.
+- **Full reload every time.** Tables are replaced on each run. The load is not incremental and does not upsert.
+- **No transaction across loads.** The two table loads are separate, so one can succeed while the other fails.
+- **Configuration is read at import time,** and the database URL is built directly from the environment values, so a password with special characters would need URL-encoding.
+- **Limited test coverage.** Only the transformations are tested. Extraction, loading and failure paths are not, and the CI workflow runs only these tests.
+- **Dependencies are not pinned.** `requirements.txt` lists package names without versions, and test tools are installed in the same image as the pipeline.
+- **No `.env.docker` template.** The file is required for Docker but is not committed, so its contents must be copied from this README.
+
+---
+
+## 🔭 Potential Enhancements
+
+- Exit with a non-zero status when the pipeline fails.
+- Add request timeouts, retries and response schema validation (for example with pydantic or pandera).
+- Pin dependency versions, and keep test-only packages in a separate file.
+- Add `.env.example` and `.env.docker.example` templates.
+- Define the tables explicitly with primary keys, and load incrementally with upserts.
+- Wrap both loads in one transaction so they succeed or fail together.
+- Add an integration test that runs against a disposable PostgreSQL service in CI.
+- Add the API's other endpoints, such as carts, and schedule the pipeline with cron or an orchestrator.
+
+---
+
+## 🛠️ Skills Demonstrated
+
+| Category | Skills |
+|---|---|
+| **Python** | `requests`, `pandas`, SQLAlchemy, `python-dotenv`, logging, modular project layout |
+| **Data engineering** | ETL design, flattening nested JSON, loading to a relational database |
+| **PostgreSQL** | Loading with `to_sql`, querying loaded tables |
+| **Docker** | Dockerfile, Docker Compose, health checks, service dependencies, named volumes |
+| **Testing and CI** | `pytest` unit tests, GitHub Actions workflow |
+| **Good practice** | Configuration through environment variables, secrets kept out of Git and out of the image |
+
+---
+
+## 👤 Author
+
+**Riffansari** · [GitHub](https://github.com/riffansari)
+
+<!-- Add your LinkedIn or email here -->
+
+*This project uses a public demo API for portfolio and learning purposes.*
