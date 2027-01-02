@@ -13,6 +13,8 @@ A Python ETL pipeline that extracts product and user data from the Fake Store AP
 
 ---
 
+etl-pipeline-python-postgresql/images/etl-architecture.png
+
 ## 🏗️ Architecture
 
 | Stage | File | What it does |
